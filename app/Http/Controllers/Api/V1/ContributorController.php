@@ -32,6 +32,8 @@ class ContributorController extends Controller
         $bookFile = $request->file('book_file');
         $filePath = $bookFile->store('ebooks', 'local');
 
+        $status = $user->role === 'admin' ? Book::STATUS_APPROVED : Book::STATUS_PENDING;
+
         $book = Book::create([
             'user_id' => $user->id,
             'title' => $validated['title'],
@@ -39,15 +41,19 @@ class ContributorController extends Controller
             'synopsis' => $validated['synopsis'] ?? null,
             'cover_image_path' => $coverPath,
             'file_path' => $filePath,
-            'status' => Book::STATUS_PENDING,
+            'status' => $status,
             'rejection_note' => null,
         ]);
 
         $book->load('user');
 
+        $message = $status === Book::STATUS_APPROVED
+            ? 'Book uploaded and published to catalog.'
+            : 'Book uploaded successfully. Waiting for admin moderation.';
+
         return response()->json([
             'success' => true,
-            'message' => 'Book uploaded successfully. Waiting for admin moderation.',
+            'message' => $message,
             'data' => new BookResource($book),
         ], Response::HTTP_CREATED);
     }
