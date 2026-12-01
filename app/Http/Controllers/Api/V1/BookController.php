@@ -8,8 +8,8 @@ use App\Models\Book;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BookController extends Controller
 {
@@ -78,7 +78,7 @@ class BookController extends Controller
     /**
      * Securely download/stream e-book file (protected by auth token & secure storage middleware).
      */
-    public function download(Request $request, int $id): StreamedResponse|JsonResponse
+    public function download(Request $request, int $id): BinaryFileResponse|JsonResponse
     {
         $book = Book::find($id);
 
@@ -111,24 +111,158 @@ class BookController extends Controller
             ], Response::HTTP_NOT_FOUND);
         }
 
-        $mimeType = $disk->mimeType($book->file_path) ?? 'application/octet-stream';
-        $fileSize = $disk->size($book->file_path);
-        $fileName = basename($book->file_path);
+        $ext = strtolower($book->file_type ?? pathinfo($book->file_path, PATHINFO_EXTENSION));
+        $mimeType = $ext === 'pdf' ? 'application/pdf' : 'application/epub+zip';
+        $safeTitle = preg_replace('/[^\w\s\-\.]/u', '', $book->title) ?: 'ebook';
+        $downloadName = $safeTitle . '.' . ($ext ?: 'epub');
 
-        return response()->streamDownload(
-            function () use ($disk, $book) {
-                $stream = $disk->readStream($book->file_path);
-                fpassthru($stream);
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-            },
-            $fileName,
+        return response()->download(
+            $disk->path($book->file_path),
+            $downloadName,
             [
                 'Content-Type' => $mimeType,
-                'Content-Length' => $fileSize,
+                'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+                'Access-Control-Allow-Origin' => '*',
                 'Cache-Control' => 'no-cache, private',
             ]
         );
+    }
+
+    /**
+     * Extract chapters from an EPUB file and return them as JSON.
+     */
+    public function chapters(Request $request, int $id): JsonResponse
+    {
+        $book = Book::find($id);
+
+        if (! $book) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Book not found.',
+                'data' => null,
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        $user = $request->user();
+        if ($book->status !== Book::STATUS_APPROVED && (! $user || ($user->id !== $book->user_id && ! $user->isAdmin()))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This book is not approved for public access.',
+                'data' => null,
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        $disk = Storage::disk('local');
+        if (! $disk->exists($book->file_path)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'E-book file not found on storage.',
+                'data' => null,
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        $ext = strtolower($book->file_type ?? pathinfo($book->file_path, PATHINFO_EXTENSION));
+        if ($ext !== 'epub') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Chapter extraction is only supported for EPUB files.',
+                'data' => [],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $zip = new \ZipArchive();
+        if ($zip->open($disk->path($book->file_path)) !== true) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to open EPUB archive.',
+                'data' => [],
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        $chapters = $this->extractEpubChapters($zip);
+        $zip->close();
+
+        return response()->json([
+            'success' => true,
+            'data' => $chapters,
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Parse OPF spine/manifest from an opened EPUB ZipArchive into chapter arrays.
+     *
+     * @return array<int, array{chapter: int, title: string, content_html: string}>
+     */
+    private function extractEpubChapters(\ZipArchive $zip): array
+    {
+        $containerXml = $zip->getFromName('META-INF/container.xml');
+        if (! $containerXml) {
+            return [];
+        }
+
+        $container = @simplexml_load_string($containerXml);
+        $opfPath = (string) ($container->rootfiles->rootfile['full-path'] ?? '');
+        if ($opfPath === '') {
+            return [];
+        }
+
+        $opfContent = $zip->getFromName($opfPath);
+        if (! $opfContent) {
+            return [];
+        }
+
+        $opf = @simplexml_load_string($opfContent);
+        if (! $opf) {
+            return [];
+        }
+
+        $opfDir = dirname($opfPath);
+        $opfDir = $opfDir === '.' ? '' : $opfDir . '/';
+
+        $manifest = [];
+        foreach ($opf->manifest->item ?? [] as $item) {
+            $id = (string) $item['id'];
+            $manifest[$id] = [
+                'href' => urldecode((string) $item['href']),
+                'media_type' => (string) $item['media-type'],
+            ];
+        }
+
+        $chapters = [];
+        $chapterNum = 1;
+
+        foreach ($opf->spine->itemref ?? [] as $itemref) {
+            $idref = (string) $itemref['idref'];
+            if (! isset($manifest[$idref])) {
+                continue;
+            }
+
+            $html = $zip->getFromName($opfDir . $manifest[$idref]['href']);
+            if ($html === false) {
+                continue;
+            }
+
+            $title = "Bab {$chapterNum}";
+            if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $titleMatch)) {
+                $extractedTitle = trim(strip_tags($titleMatch[1]));
+                if ($extractedTitle !== '') {
+                    $title = $extractedTitle;
+                }
+            }
+
+            $bodyHtml = $html;
+            if (preg_match('/<body[^>]*>(.*?)<\/body>/is', $html, $bodyMatch)) {
+                $bodyHtml = trim($bodyMatch[1]);
+            }
+
+            $chapters[] = [
+                'chapter' => $chapterNum,
+                'title' => $title,
+                'content_html' => $bodyHtml,
+            ];
+            $chapterNum++;
+        }
+
+        return $chapters;
     }
 }

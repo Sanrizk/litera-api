@@ -35,9 +35,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [BookController::class, 'index']);
         Route::get('/{id}', [BookController::class, 'show'])->whereNumber('id');
 
-        // Secure file download/stream endpoint with JWT/token middleware
+        // Secure file download/stream & EPUB chapters endpoints
         Route::middleware(['auth:sanctum', 'book.secure'])->group(function () {
             Route::get('/{id}/download', [BookController::class, 'download'])->whereNumber('id');
+            Route::get('/{id}/chapters', [BookController::class, 'chapters'])->whereNumber('id');
         });
 
         // Reviews listing (Public or authenticated)
