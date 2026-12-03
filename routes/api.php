@@ -79,6 +79,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/voting-sessions', [AdminController::class, 'votingSessions']);
 
         Route::delete('/reviews/{id}', [AdminController::class, 'deleteReview'])->whereNumber('id');
+        Route::get('/users', [AdminController::class, 'getMembers']);
         Route::put('/users/{id}/ban', [AdminController::class, 'banUser'])->whereNumber('id');
     });
 

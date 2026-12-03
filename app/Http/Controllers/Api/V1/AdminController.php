@@ -68,6 +68,22 @@ class AdminController extends Controller
     }
 
     /**
+     * Get all non-admin community members.
+     */
+    public function getMembers(): JsonResponse
+    {
+        $users = User::where('role', '!=', User::ROLE_ADMIN)
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Members fetched successfully.',
+            'data' => $users,
+        ], Response::HTTP_OK);
+    }
+
+    /**
      * Get non-admin users eligible to be candidates in a voting session.
      */
     public function getEligibleCandidates(): JsonResponse
