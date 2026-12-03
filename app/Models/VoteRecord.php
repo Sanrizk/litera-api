@@ -14,7 +14,7 @@ class VoteRecord extends Model
         'voting_session_id',
         'user_id',
         'candidate_user_id',
-        'vote',
+        'vote_choice',
     ];
 
     public function votingSession(): BelongsTo

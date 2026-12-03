@@ -25,7 +25,7 @@ class AuthController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'] ?? User::ROLE_USER,
+            'role' => 'reader',
         ]);
 
         $token = $user->createToken('litera-auth-token')->plainTextToken;

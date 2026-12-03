@@ -73,7 +73,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/books/pending', [AdminController::class, 'pendingBooks']);
         Route::put('/books/{id}/moderate', [AdminController::class, 'moderateBook'])->whereNumber('id');
 
-        Route::post('/voting-sessions', [AdminController::class, 'storeVotingSession']);
+        Route::get('/eligible-candidates', [AdminController::class, 'getEligibleCandidates']);
+        Route::post('/voting-sessions', [AdminController::class, 'createVotingSession']);
         Route::get('/voting-sessions', [AdminController::class, 'votingSessions']);
 
         Route::delete('/reviews/{id}', [AdminController::class, 'deleteReview'])->whereNumber('id');

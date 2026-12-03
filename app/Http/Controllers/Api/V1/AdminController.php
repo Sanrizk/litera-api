@@ -68,15 +68,32 @@ class AdminController extends Controller
     }
 
     /**
-     * Create a new voting session for admin candidates.
+     * Get non-admin users eligible to be candidates in a voting session.
      */
-    public function storeVotingSession(StoreVotingSessionRequest $request): JsonResponse
+    public function getEligibleCandidates(): JsonResponse
+    {
+        $candidates = User::where('role', '!=', User::ROLE_ADMIN)
+            ->select(['id', 'name', 'email', 'role'])
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $candidates,
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Create a new voting session for a non-admin candidate.
+     */
+    public function createVotingSession(StoreVotingSessionRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
         $session = VotingSession::create([
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
+            'candidate_user_id' => $validated['candidate_user_id'],
             'deadline' => $validated['deadline'],
             'is_active' => $validated['is_active'] ?? true,
         ]);
@@ -86,6 +103,14 @@ class AdminController extends Controller
             'message' => 'Voting session created successfully.',
             'data' => new VotingSessionResource($session),
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * Create a new voting session for admin candidates.
+     */
+    public function storeVotingSession(StoreVotingSessionRequest $request): JsonResponse
+    {
+        return $this->createVotingSession($request);
     }
 
     /**

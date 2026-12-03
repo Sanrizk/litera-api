@@ -34,7 +34,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Sarah Candidate',
                 'password' => Hash::make('password123'),
-                'role' => User::ROLE_CONTRIBUTOR,
+                'role' => User::ROLE_ADMIN,
             ]
         );
 
@@ -43,7 +43,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Jane Contributor',
                 'password' => Hash::make('password123'),
-                'role' => User::ROLE_CONTRIBUTOR,
+                'role' => User::ROLE_ADMIN,
             ]
         );
 
@@ -138,5 +138,7 @@ class DatabaseSeeder extends Seeder
             'user_id' => $user->id,
             'candidate_user_id' => $candidateAdmin->id,
         ]);
+
+        $this->call(VotingSessionSeeder::class);
     }
 }
