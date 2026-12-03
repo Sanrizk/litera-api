@@ -30,6 +30,8 @@ Route::prefix('v1')->group(function () {
         });
     });
 
+    Route::middleware('auth:sanctum')->put('/profile', [AuthController::class, 'updateProfile']);
+
     // 2. Books & Catalog Module (Public catalog, Secure download protected)
     Route::prefix('books')->group(function () {
         Route::get('/', [BookController::class, 'index']);
@@ -67,6 +69,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'role:contributor,admin'])->prefix('contributor')->group(function () {
         Route::get('/books', [ContributorController::class, 'index']);
         Route::post('/books', [ContributorController::class, 'store']);
+        Route::put('/books/{id}', [ContributorController::class, 'updateBook'])->whereNumber('id');
+        Route::delete('/books/{id}', [ContributorController::class, 'destroyBook'])->whereNumber('id');
     });
 
     // 5. Admin Module (Protected - Admin Role)

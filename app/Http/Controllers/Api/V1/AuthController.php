@@ -97,4 +97,28 @@ class AuthController extends Controller
             'data' => new UserResource($request->user()),
         ], Response::HTTP_OK);
     }
+
+    /**
+     * Update authenticated user's profile identity (name & email) without changing role.
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email,' . $user->id],
+        ]);
+
+        $user->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Identitas profil berhasil diperbarui.',
+            'data' => new UserResource($user->fresh()),
+        ], Response::HTTP_OK);
+    }
 }

@@ -74,4 +74,52 @@ class ContributorController extends Controller
             'data' => BookResource::collection($books)->response()->getData(true),
         ], Response::HTTP_OK);
     }
+
+    /**
+     * Update metadata of an uploaded book owned by the authenticated user.
+     */
+    public function updateBook(Request $request, int $id): JsonResponse
+    {
+        $book = Book::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'author' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:255'],
+            'synopsis' => ['nullable', 'string'],
+        ]);
+
+        $book->update([
+            'title' => $validated['title'],
+            'author' => $validated['author'],
+            'category' => $validated['category'],
+            'synopsis' => $validated['synopsis'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data e-book berhasil diperbarui.',
+            'data' => new BookResource($book->fresh()),
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Delete an uploaded book owned by the authenticated user.
+     */
+    public function destroyBook(Request $request, int $id): JsonResponse
+    {
+        $book = Book::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $book->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'E-Book berhasil dihapus dari sistem.',
+            'data' => null,
+        ], Response::HTTP_OK);
+    }
 }
