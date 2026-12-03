@@ -33,6 +33,7 @@ Route::prefix('v1')->group(function () {
     // 2. Books & Catalog Module (Public catalog, Secure download protected)
     Route::prefix('books')->group(function () {
         Route::get('/', [BookController::class, 'index']);
+        Route::get('/categories', [BookController::class, 'getCategories']);
         Route::get('/{id}', [BookController::class, 'show'])->whereNumber('id');
 
         // Secure file download/stream & EPUB chapters endpoints

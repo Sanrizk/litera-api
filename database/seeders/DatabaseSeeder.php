@@ -139,6 +139,9 @@ class DatabaseSeeder extends Seeder
             'candidate_user_id' => $candidateAdmin->id,
         ]);
 
-        $this->call(VotingSessionSeeder::class);
+        $this->call([
+            VotingSessionSeeder::class,
+            BookSeeder::class,
+        ]);
     }
 }

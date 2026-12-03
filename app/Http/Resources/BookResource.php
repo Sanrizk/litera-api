@@ -19,6 +19,7 @@ class BookResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'author' => $this->author,
+            'category' => $this->category,
             'synopsis' => $this->synopsis,
             'cover_image_url' => $this->cover_image_path ? Storage::disk('public')->url($this->cover_image_path) : null,
             'status' => $this->status,

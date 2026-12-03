@@ -22,6 +22,7 @@ class Book extends Model
         'user_id',
         'title',
         'author',
+        'category',
         'synopsis',
         'cover_image_path',
         'file_path',

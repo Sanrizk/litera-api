@@ -51,6 +51,23 @@ class BookController extends Controller
     }
 
     /**
+     * Get distinct categories from approved books.
+     */
+    public function getCategories(): JsonResponse
+    {
+        $categories = Book::where('status', Book::STATUS_APPROVED)
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->pluck('category');
+
+        return response()->json([
+            'success' => true,
+            'data' => $categories,
+        ], Response::HTTP_OK);
+    }
+
+    /**
      * Show book detail.
      */
     public function show(int $id): JsonResponse
